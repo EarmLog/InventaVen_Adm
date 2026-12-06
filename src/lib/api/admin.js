@@ -99,3 +99,24 @@ export async function actualizarSesionAsistenciaAdmin(id, payload) {
     body: JSON.stringify(payload),
   });
 }
+
+export async function ajustarStockUsuarioAdmin(id, payload) {
+  return solicitar(`/api/admin/usuarios/${id}/inventario`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function crearVentaUsuarioAdmin(id, payload) {
+  return solicitar(`/api/admin/usuarios/${id}/ventas`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function aplicarRecargaUsuarioAdmin(id, payload) {
+  return solicitar(`/api/admin/usuarios/${id}/recargas`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}

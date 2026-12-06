@@ -8,7 +8,7 @@ import Tarjeta from "@/components/ui/Tarjeta";
 import Etiqueta from "@/components/ui/Etiqueta";
 import Alerta from "@/components/ui/Alerta";
 import Entrada from "@/components/ui/Entrada";
-import { crearSesionAsistenciaAdmin, guardarAsesoriaUsuarioAdmin, obtenerAsesoriaUsuarioAdmin, obtenerAsistenciaUsuarioAdmin, obtenerDebugUsuarioAdmin, obtenerResumenUsuarioAdmin } from "@/lib/api/admin";
+import { ajustarStockUsuarioAdmin, aplicarRecargaUsuarioAdmin, crearVentaUsuarioAdmin, crearSesionAsistenciaAdmin, guardarAsesoriaUsuarioAdmin, obtenerAsesoriaUsuarioAdmin, obtenerAsistenciaUsuarioAdmin, obtenerDebugUsuarioAdmin, obtenerResumenUsuarioAdmin } from "@/lib/api/admin";
 import { formatearFechaHora, formatearNumero, formatearUsd, formatearVes } from "@/lib/utilidades/formato";
 
 const SECCIONES = [
@@ -42,6 +42,14 @@ export default function DashboardUsuarioReadOnly({ usuario, sesion }) {
   const [asistencia, setAsistencia] = useState({ sesiones: [], aviso: "" });
   const [guardandoAsesoria, setGuardandoAsesoria] = useState(false);
   const [creandoSesion, setCreandoSesion] = useState(false);
+  const [stocks, setStocks] = useState({});
+  const [guardandoStock, setGuardandoStock] = useState(false);
+  const [ventaProductoId, setVentaProductoId] = useState("");
+  const [ventaCantidad, setVentaCantidad] = useState(1);
+  const [ventaTotalUsd, setVentaTotalUsd] = useState(0);
+  const [guardandoVenta, setGuardandoVenta] = useState(false);
+  const [recargaMonto, setRecargaMonto] = useState(0);
+  const [guardandoRecarga, setGuardandoRecarga] = useState(false);
 
   const cargar = useCallback(async () => {
     if (!idUsuario) return;
@@ -96,6 +104,72 @@ export default function DashboardUsuarioReadOnly({ usuario, sesion }) {
       toast.error(e.message || "No se pudo crear la sesión.");
     } finally {
       setCreandoSesion(false);
+    }
+  }
+
+  async function guardarStock(producto) {
+    if (!idUsuario || !producto?.id) return;
+    const stock = Number(stocks[producto.id] ?? producto.stock);
+    setGuardandoStock(true);
+    try {
+      const r = await ajustarStockUsuarioAdmin(idUsuario, { productoId: producto.id, stock });
+      toast.success("Stock actualizado.");
+      await cargar();
+    } catch (e) {
+      toast.error(e.message || "No se pudo actualizar el stock.");
+    } finally {
+      setGuardandoStock(false);
+    }
+  }
+
+  async function registrarVenta() {
+    if (!idUsuario) return;
+    const productos = resumen?.topProductos || [];
+    const producto = productos.find((p) => p.nombre === ventaProductoId) || productos[0];
+    if (!producto) {
+      toast.error("No hay productos disponibles para registrar la venta.");
+      return;
+    }
+    const cantidad = Math.max(1, Number(ventaCantidad) || 1);
+    const totalUsd = Number(ventaTotalUsd) || 0;
+    setGuardandoVenta(true);
+    try {
+      const r = await crearVentaUsuarioAdmin(idUsuario, {
+        venta: {
+          items: [{ productoId: producto.id, nombreProducto: producto.nombre, cantidad, subtotalUsd: totalUsd }],
+          totalUsd,
+          totalVes: 0,
+          tipoPago: "efectivo",
+          estado: "completada",
+          clienteNombre: "Soporte",
+        },
+      });
+      toast.success("Venta registrada.");
+      await cargar();
+    } catch (e) {
+      toast.error(e.message || "No se pudo registrar la venta.");
+    } finally {
+      setGuardandoVenta(false);
+    }
+  }
+
+  async function aplicarRecarga() {
+    if (!idUsuario) return;
+    if (!Number.isFinite(recargaMonto) || recargaMonto <= 0) {
+      toast.error("El monto de la recarga debe ser mayor a cero.");
+      return;
+    }
+    setGuardandoRecarga(true);
+    try {
+      const r = await aplicarRecargaUsuarioAdmin(idUsuario, {
+        recarga: { monto: recargaMonto, estado: "aplicada" },
+      });
+      toast.success("Recarga aplicada.");
+      await cargar();
+    } catch (e) {
+      toast.error(e.message || "No se pudo aplicar la recarga.");
+    } finally {
+      setGuardandoRecarga(false);
     }
   }
 
@@ -169,6 +243,17 @@ export default function DashboardUsuarioReadOnly({ usuario, sesion }) {
                   </table>
                 </div>
               </Tarjeta>
+              <Tarjeta className="p-4">
+                <p className="text-sm font-semibold">Aplicar recarga (soporte)</p>
+                <p className="mt-1 text-xs text-[var(--texto-suave)]">Registra una recarga directa sobre los datos del usuario.</p>
+                <div className="mt-3 flex flex-wrap items-end gap-2">
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-[var(--texto-suave)]">Monto USD</span>
+                    <input type="number" min={0} step="0.01" value={recargaMonto} onChange={(e) => setRecargaMonto(Number(e.target.value))} className="w-full rounded-lg border border-[var(--borde)] bg-[var(--superficie)] px-2 py-2 text-xs" />
+                  </label>
+                  <Boton onClick={aplicarRecarga} cargando={guardandoRecarga}><RefreshCw className="h-4 w-4" />Aplicar recarga</Boton>
+                </div>
+              </Tarjeta>
             </>
           ) : null}
 
@@ -198,6 +283,26 @@ export default function DashboardUsuarioReadOnly({ usuario, sesion }) {
                   </tbody>
                 </table>
               </div>
+              <div className="mt-4 rounded-xl border border-[var(--borde)] bg-[var(--superficie-2)] p-3">
+                <p className="text-sm font-semibold">Ajuste de stock (operacion directa)</p>
+                <p className="mt-1 text-xs text-[var(--texto-suave)]">Modifica el stock directamente sobre los datos del usuario.</p>
+                <div className="mt-3 space-y-2">
+                  {(resumen?.productosStockBajo || []).map((p) => (
+                    <div key={p.id} className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate text-xs font-medium">{p.nombre}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={stocks[p.id] ?? p.stock}
+                        onChange={(e) => setStocks((prev) => ({ ...prev, [p.id]: Number(e.target.value) }))}
+                        className="w-24 rounded-lg border border-[var(--borde)] bg-[var(--superficie)] px-2 py-2 text-xs"
+                      />
+                      <Boton onClick={() => guardarStock(p)} cargando={guardandoStock}>Guardar</Boton>
+                    </div>
+                  ))}
+                  {!resumen?.productosStockBajo?.length ? <p className="py-4 text-center text-xs text-[var(--texto-suave)]">Sin productos con stock bajo.</p> : null}
+                </div>
+              </div>
             </Tarjeta>
           ) : null}
 
@@ -220,6 +325,31 @@ export default function DashboardUsuarioReadOnly({ usuario, sesion }) {
                   ))}
                   {!resumen?.topProductos?.length ? <p className="py-4 text-center text-xs text-[var(--texto-suave)]">Sin ventas registradas.</p> : null}
                 </div>
+              </div>
+            </Tarjeta>
+            <Tarjeta className="p-4">
+              <p className="text-sm font-semibold">Registrar venta (soporte)</p>
+              <p className="mt-1 text-xs text-[var(--texto-suave)]">Crea una venta directa sobre los datos del usuario.</p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-[var(--texto-suave)]">Producto</span>
+                  <select className="w-full rounded-lg border border-[var(--borde)] bg-[var(--superficie)] px-2 py-2 text-xs" value={ventaProductoId} onChange={(e) => setVentaProductoId(e.target.value)}>
+                    {(resumen?.topProductos || []).map((p) => (
+                      <option key={p.nombre} value={p.nombre}>{p.nombre}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-[var(--texto-suave)]">Cantidad</span>
+                  <input type="number" min={1} value={ventaCantidad} onChange={(e) => setVentaCantidad(Number(e.target.value))} className="w-full rounded-lg border border-[var(--borde)] bg-[var(--superficie)] px-2 py-2 text-xs" />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-[var(--texto-suave)]">Total USD</span>
+                  <input type="number" min={0} step="0.01" value={ventaTotalUsd} onChange={(e) => setVentaTotalUsd(Number(e.target.value))} className="w-full rounded-lg border border-[var(--borde)] bg-[var(--superficie)] px-2 py-2 text-xs" />
+                </label>
+              </div>
+              <div className="mt-3 flex justify-end">
+                <Boton onClick={registrarVenta} cargando={guardandoVenta}><ShoppingBag className="h-4 w-4" />Registrar venta</Boton>
               </div>
             </Tarjeta>
           ) : null}

@@ -37,6 +37,7 @@ import Boton from "@/components/ui/Boton";
 import Entrada from "@/components/ui/Entrada";
 import Etiqueta from "@/components/ui/Etiqueta";
 import Alerta from "@/components/ui/Alerta";
+import ModalAsistenciaUsuario from "@/components/modules/admin/ModalAsistenciaUsuario";
 import {
   actualizarSesionAsistenciaAdmin,
   crearSesionAsistenciaAdmin,
@@ -80,6 +81,8 @@ export default function PaginaDetalleUsuarioAdmin() {
   const [asistencia, setAsistencia] = useState({ sesiones: [], aviso: "" });
   const [guardandoAsesoria, setGuardandoAsesoria] = useState(false);
   const [creandoSesion, setCreandoSesion] = useState(false);
+  const [modalAsistencia, setModalAsistencia] = useState(null);
+  const [asistenciaSesion, setAsistenciaSesion] = useState(null);
 
   const cargar = useCallback(async () => {
     if (!id) return;
@@ -128,9 +131,6 @@ export default function PaginaDetalleUsuarioAdmin() {
       const r = await crearSesionAsistenciaAdmin(id, { modo, observacion: modo === "solo_lectura" ? "Sesión de asistencia en modo solo lectura" : "Sesión de asistencia en vivo solicitada por admin" });
       toast.success("Sesión de asistencia creada.");
       setAsistencia((prev) => ({ ...prev, sesiones: [r.sesion, ...(prev.sesiones || [])], aviso: r.aviso || prev.aviso || "" }));
-      if (modo === "solo_lectura") {
-        window.open(`/panel/usuarios/${id}/asistencia?sesion=${encodeURIComponent(r.sesion?.codigo || r.sesion?.id || "")}`, "_blank", "noopener,noreferrer");
-      }
     } catch (e) {
       toast.error(e.message || "No se pudo crear la sesión.");
     } finally {
@@ -170,7 +170,7 @@ export default function PaginaDetalleUsuarioAdmin() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Boton variante="secundario" onClick={cargar} cargando={cargando}><RefreshCw className="h-4 w-4" />Actualizar</Boton>
-          <Boton variante="secundario" onClick={() => window.open(`/panel/usuarios/${id}/asistencia`, "_blank", "noopener,noreferrer")}>
+          <Boton variante="secundario" onClick={() => { setModalAsistencia(usuario); setAsistenciaSesion(null); }}>
             <ExternalLink className="h-4 w-4" />Abrir asistencia
           </Boton>
         </div>
@@ -405,8 +405,8 @@ export default function PaginaDetalleUsuarioAdmin() {
                 <p className="text-xs text-[var(--texto-suave)]">Opción A: ver su panel en modo solo lectura (nueva pestaña, sin mezclar datos). Opción B: sesión de asistencia en vivo (registro/código para coordinar soporte).</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Boton variante="secundario" onClick={() => crearSesion("solo_lectura")} cargando={creandoSesion}><ExternalLink className="h-4 w-4" />Asistir (solo lectura)</Boton>
-                <Boton onClick={() => crearSesion("en_vivo")} cargando={creandoSesion}><LifeBuoy className="h-4 w-4" />Crear sesión en vivo</Boton>
+                <Boton variante="secundario" onClick={() => { setModalAsistencia(usuario); setAsistenciaSesion(null); }} cargando={creandoSesion}><ExternalLink className="h-4 w-4" />Asistir (solo lectura)</Boton>
+                <Boton onClick={async () => { const r = await crearSesion("en_vivo"); setAsistenciaSesion(r.sesion); setModalAsistencia(usuario); }} cargando={creandoSesion}><LifeBuoy className="h-4 w-4" />Crear sesión en vivo</Boton>
               </div>
             </div>
             {asistencia.aviso ? <div className="mt-3"><Alerta tipo="advertencia">{asistencia.aviso}</Alerta></div> : null}
@@ -419,7 +419,7 @@ export default function PaginaDetalleUsuarioAdmin() {
                   </div>
                   <div className="flex items-center gap-2">
                     <Etiqueta variante={s.estado === "cerrada" ? "neutra" : s.estado === "activa" ? "exito" : "advertencia"}>{s.estado}</Etiqueta>
-                    {s.modo === "solo_lectura" ? <Boton variante="secundario" tamano="sm" onClick={() => window.open(`/panel/usuarios/${id}/asistencia?sesion=${encodeURIComponent(s.codigo)}`, "_blank", "noopener,noreferrer")}><ExternalLink className="h-3.5 w-3.5" />Abrir</Boton> : null}
+                    {s.modo === "solo_lectura" ? <Boton variante="secundario" tamano="sm" onClick={() => { setModalAsistencia(usuario); setAsistenciaSesion(s); }}><ExternalLink className="h-3.5 w-3.5" />Abrir</Boton> : null}
                     {s.estado !== "cerrada" && s.id && !s.efimera ? <Boton variante="secundario" tamano="sm" onClick={() => cerrarSesionAsistencia(s.id)}>Cerrar</Boton> : null}
                   </div>
                 </div>
@@ -429,6 +429,15 @@ export default function PaginaDetalleUsuarioAdmin() {
           </Tarjeta>
         </div>
       ) : null}
+      <ModalAsistenciaUsuario
+        abierto={Boolean(modalAsistencia)}
+        usuario={modalAsistencia}
+        sesion={asistenciaSesion}
+        onCerrar={() => {
+          setModalAsistencia(null);
+          setAsistenciaSesion(null);
+        }}
+      />
     </div>
   );
 }

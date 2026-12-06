@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   CalendarClock,
@@ -11,6 +12,7 @@ import {
   ShieldCheck,
   ShieldX,
   UserCheck,
+  UserCog,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -24,7 +26,7 @@ import EstadoVacio from "@/components/ui/EstadoVacio";
 import ModalLicencia from "@/components/modules/admin/ModalLicencia";
 import ModalCrearUsuario from "@/components/modules/admin/ModalCrearUsuario";
 import ModalSeguridadUsuario from "@/components/modules/admin/ModalSeguridadUsuario";
-import { listarUsuariosAdmin } from "@/lib/api/admin";
+import { listarUsuariosAdmin, listarAsesoriasAdmin } from "@/lib/api/admin";
 import { formatearFecha, formatearNumero } from "@/lib/utilidades/formato";
 import { etiquetaTipoCuenta } from "@/lib/utilidades/constantes";
 
@@ -63,6 +65,7 @@ function estadoLicencia(usuario) {
 }
 
 export default function PaginaPanelAdmin() {
+  const router = useRouter();
   const [usuarios, setUsuarios] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
@@ -71,6 +74,7 @@ export default function PaginaPanelAdmin() {
   const [seleccionado, setSeleccionado] = useState(null);
   const [seguridad, setSeguridad] = useState(null);
   const [creando, setCreando] = useState(false);
+  const [asesorias, setAsesorias] = useState({});
 
   const cargar = useCallback(async (silencioso = false) => {
     if (!silencioso) setCargando(true);
@@ -85,9 +89,22 @@ export default function PaginaPanelAdmin() {
     }
   }, []);
 
+  const cargarAsesorias = useCallback(async () => {
+    try {
+      const datos = await listarAsesoriasAdmin();
+      setAsesorias(datos?.asesorias || {});
+    } catch {
+      setAsesorias({});
+    }
+  }, []);
+
   useEffect(() => {
     cargar();
   }, [cargar]);
+
+  useEffect(() => {
+    cargarAsesorias();
+  }, [cargarAsesorias]);
 
   const resumen = useMemo(() => {
     const activos = usuarios.filter((usuario) => Number(usuario.diasLicencia) > 7).length;
@@ -293,6 +310,11 @@ export default function PaginaPanelAdmin() {
                                   {usuario.telefono}
                                 </p>
                               ) : null}
+                              {asesorias?.[usuario.id]?.asesorNombre ? (
+                                <p className="text-[10px] font-semibold text-[var(--primario-fuerte)]">
+                                  Asesor: {asesorias[usuario.id].asesorNombre}
+                                </p>
+                              ) : null}
                             </div>
                           </div>
                         </td>
@@ -331,6 +353,14 @@ export default function PaginaPanelAdmin() {
                         </td>
                         <td>
                           <div className="flex justify-end gap-1.5">
+                            <Boton
+                              variante="secundario"
+                              tamano="sm"
+                              onClick={() => router.push(`/panel/usuarios/${usuario.id}`)}
+                            >
+                              <UserCog className="h-3.5 w-3.5" />
+                              Ver
+                            </Boton>
                             <Boton
                               variante="secundario"
                               tamano="sm"
@@ -410,6 +440,14 @@ export default function PaginaPanelAdmin() {
                         : "Sin acceso"}
                     </span>
                     <div className="flex flex-wrap justify-end gap-1.5">
+                      <Boton
+                        variante="exitoSuave"
+                        tamano="sm"
+                        onClick={() => router.push(`/panel/usuarios/${usuario.id}`)}
+                      >
+                        <UserCog className="h-3.5 w-3.5" />
+                        Ver
+                      </Boton>
                       <Boton
                         variante="exitoSuave"
                         tamano="sm"

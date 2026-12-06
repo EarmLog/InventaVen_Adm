@@ -58,3 +58,44 @@ export async function eliminarUsuarioAdmin(id) {
     body: JSON.stringify({ id }),
   });
 }
+
+export async function listarAsesoriasAdmin() {
+  return solicitar("/api/admin/asesorias");
+}
+
+export async function obtenerResumenUsuarioAdmin(id) {
+  return solicitar(`/api/admin/usuarios/${id}/resumen`);
+}
+
+export async function obtenerDebugUsuarioAdmin(id) {
+  return solicitar(`/api/admin/usuarios/${id}/debug`);
+}
+
+export async function obtenerAsesoriaUsuarioAdmin(id) {
+  return solicitar(`/api/admin/usuarios/${id}/asesoria`);
+}
+
+export async function guardarAsesoriaUsuarioAdmin(id, payload) {
+  return solicitar(`/api/admin/usuarios/${id}/asesoria`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function obtenerAsistenciaUsuarioAdmin(id) {
+  return solicitar(`/api/admin/usuarios/${id}/asistencia`);
+}
+
+export async function crearSesionAsistenciaAdmin(id, payload = {}) {
+  return solicitar(`/api/admin/usuarios/${id}/asistencia`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function actualizarSesionAsistenciaAdmin(id, payload) {
+  return solicitar(`/api/admin/usuarios/${id}/asistencia`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}

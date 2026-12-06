@@ -111,7 +111,7 @@ export default function DashboardUsuarioReadOnly({ usuario, sesion }) {
       <div className="flex items-center gap-2 rounded-xl border border-[var(--borde)] bg-[var(--superficie-2)] px-3 py-2">
         <LifeBuoy className="h-4 w-4 text-[var(--primario)]" />
         <p className="text-xs text-[var(--texto-suave)]">
-          Asistencia <Etiqueta variante="info">solo lectura</Etiqueta> {sesion ? <Etiqueta variante="neutra">{sesion}</Etiqueta> : null}
+          Asistencia <Etiqueta variante="info">solo lectura</Etiqueta> {sesion?.codigo ? <Etiqueta variante="neutra">Sesión {sesion.codigo}</Etiqueta> : null}
           {copia ? <Etiqueta variante="exito">Copia: {formatearFechaHora(copia.fecha || copia.creadoEn)}</Etiqueta> : null}
         </p>
         <Boton variante="secundario" tamano="sm" onClick={cargar} cargando={cargando} className="ml-auto">

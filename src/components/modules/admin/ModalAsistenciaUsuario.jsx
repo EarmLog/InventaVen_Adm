@@ -108,7 +108,7 @@ export default function ModalAsistenciaUsuario({ abierto, usuario, sesion, onCer
     setCreandoSesion(true);
     try {
       const r = await crearSesionAsistenciaAdmin(idUsuario, { modo, observacion: modo === "solo_lectura" ? "Sesión de asistencia en modo solo lectura" : "Sesión de asistencia en vivo solicitada por admin" });
-      setAsistencia((prev) => ({ ...prev, sesiones: [r.sesion, ...(prev.sesiones || [])], aviso: r.aviso || prev.aviso || "" }));
+      setAsistencia((prev) => ({ ...prev, sesiones: r?.sesion ? [r.sesion, ...(prev.sesiones || [])] : prev.sesiones, aviso: r?.aviso || prev.aviso || "" }));
       toast.success("Sesión de asistencia creada.");
     } catch (e) {
       toast.error(e.message || "No se pudo crear la sesión.");
@@ -138,7 +138,7 @@ export default function ModalAsistenciaUsuario({ abierto, usuario, sesion, onCer
           <LifeBuoy className="h-4 w-4 text-[var(--primario)]" />
           <p className="text-xs text-[var(--texto-suave)]">
             Asistencia <Etiqueta variante="info">solo lectura</Etiqueta> {sesion ? <Etiqueta variante="neutra">{sesion}</Etiqueta> : null}
-            {copia ? <Etiqueta variante="exito">Copia: {formatoFechaHora(copia.fecha || copia.creadoEn)}</Etiqueta> : null}
+            {copia ? <Etiqueta variante="exito">Copia: {formatearFechaHora(copia.fecha || copia.creadoEn)}</Etiqueta> : null}
           </p>
           <Boton variante="secundario" tamano="sm" onClick={cargar} cargando={cargando} className="ml-auto">
             <RefreshCw className="h-3.5 w-3.5" /> Actualizar
@@ -183,7 +183,7 @@ export default function ModalAsistenciaUsuario({ abierto, usuario, sesion, onCer
                         {(resumen?.ultimasVentas || []).slice(0, 12).map((v) => (
                           <tr key={v.id}>
                             <td>{v.codigo || v.numeroFactura || "—"}</td>
-                            <td>{formatoFechaHora(v.fecha)}</td>
+                            <td>{formatearFechaHora(v.fecha)}</td>
                             <td>{v.tipoPago || "—"}</td>
                             <td>{v.estado || "completada"}</td>
                             <td>{formatearUsd(v.totalUsd)}</td>
@@ -291,7 +291,7 @@ export default function ModalAsistenciaUsuario({ abierto, usuario, sesion, onCer
                     <tbody>
                       {(resumen?.ultimosMovimientos || []).map((m) => (
                         <tr key={m.id}>
-                          <td>{formatoFechaHora(m.fecha)}</td>
+                          <td>{formatearFechaHora(m.fecha)}</td>
                           <td>{m.tipo || "—"}</td>
                           <td>{m.productoNombre || "—"}</td>
                           <td className="font-semibold">{formatearNumero(m.cantidad)}</td>
@@ -314,7 +314,7 @@ export default function ModalAsistenciaUsuario({ abierto, usuario, sesion, onCer
                 <div className="mt-3 space-y-2">
                   {(debug?.reportes || []).map((r) => (
                     <div key={r.id} className="rounded-xl border border-[var(--borde)] bg-[var(--superficie-2)] p-3">
-                      <p className="text-xs font-semibold">{formatoFechaHora(r.creadoEn)} · {r.categoria}</p>
+                      <p className="text-xs font-semibold">{formatearFechaHora(r.creadoEn)} · {r.categoria}</p>
                       <p className="mt-1 text-xs text-[var(--texto)]">{r.descripcion || "Sin descripción"}</p>
                     </div>
                   ))}
@@ -332,7 +332,7 @@ export default function ModalAsistenciaUsuario({ abierto, usuario, sesion, onCer
                     <Entrada value={asesoria.asesorNombre || ""} onChange={(e) => setAsesoria((p) => ({ ...p, asesorNombre: e.target.value }))} placeholder="Nombre del compañero" />
                   </label>
                   <div className="flex items-end text-[11px] text-[var(--texto-suave)]">
-                    {asesoria.actualizadoEn ? `Última actualización: ${formatoFechaHora(asesoria.actualizadoEn)}` : "Sin guardar aún."}
+                    {asesoria.actualizadoEn ? `Última actualización: ${formatearFechaHora(asesoria.actualizadoEn)}` : "Sin guardar aún."}
                   </div>
                   <label className="block sm:col-span-2">
                     <span className="mb-1 block text-xs font-semibold text-[var(--texto-suave)]">Notas internas</span>

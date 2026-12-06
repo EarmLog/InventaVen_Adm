@@ -130,7 +130,8 @@ export default function PaginaDetalleUsuarioAdmin() {
     try {
       const r = await crearSesionAsistenciaAdmin(id, { modo, observacion: modo === "solo_lectura" ? "Sesión de asistencia en modo solo lectura" : "Sesión de asistencia en vivo solicitada por admin" });
       toast.success("Sesión de asistencia creada.");
-      setAsistencia((prev) => ({ ...prev, sesiones: [r.sesion, ...(prev.sesiones || [])], aviso: r.aviso || prev.aviso || "" }));
+      setAsistencia((prev) => ({ ...prev, sesiones: r?.sesion ? [r.sesion, ...(prev.sesiones || [])] : prev.sesiones, aviso: r?.aviso || prev.aviso || "" }));
+      return r;
     } catch (e) {
       toast.error(e.message || "No se pudo crear la sesión.");
     } finally {
@@ -141,7 +142,7 @@ export default function PaginaDetalleUsuarioAdmin() {
   async function cerrarSesionAsistencia(sesionId) {
     try {
       const r = await actualizarSesionAsistenciaAdmin(id, { sesionId, estado: "cerrada" });
-      setAsistencia((prev) => ({ ...prev, sesiones: (prev.sesiones || []).map((s) => s.id === sesionId ? r.sesion : s) }));
+      setAsistencia((prev) => ({ ...prev, sesiones: (prev.sesiones || []).map((s) => s.id === sesionId ? r?.sesion : s) }));
       toast.success("Sesión cerrada.");
     } catch (e) {
       toast.error(e.message || "No se pudo cerrar la sesión.");
@@ -406,7 +407,7 @@ export default function PaginaDetalleUsuarioAdmin() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Boton variante="secundario" onClick={() => { setModalAsistencia(usuario); setAsistenciaSesion(null); }} cargando={creandoSesion}><ExternalLink className="h-4 w-4" />Asistir (solo lectura)</Boton>
-                <Boton onClick={async () => { const r = await crearSesion("en_vivo"); setAsistenciaSesion(r.sesion); setModalAsistencia(usuario); }} cargando={creandoSesion}><LifeBuoy className="h-4 w-4" />Crear sesión en vivo</Boton>
+                <Boton onClick={async () => { const r = await crearSesion("en_vivo"); setAsistenciaSesion(r?.sesion); setModalAsistencia(usuario); }} cargando={creandoSesion}><LifeBuoy className="h-4 w-4" />Crear sesión en vivo</Boton>
               </div>
             </div>
             {asistencia.aviso ? <div className="mt-3"><Alerta tipo="advertencia">{asistencia.aviso}</Alerta></div> : null}

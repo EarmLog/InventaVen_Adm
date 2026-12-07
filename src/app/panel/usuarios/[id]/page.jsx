@@ -48,6 +48,7 @@ import {
   obtenerDebugUsuarioAdmin,
   obtenerResumenUsuarioAdmin,
 } from "@/lib/api/admin";
+import { obtenerClienteSupabase } from "@/lib/supabase/cliente";
 import { formatearFechaHora, formatearNumero, formatearUsd, formatearVes } from "@/lib/utilidades/formato";
 
 const TABS = [
@@ -150,6 +151,27 @@ export default function PaginaDetalleUsuarioAdmin() {
     }
   }
 
+  async function entrarComoCliente() {
+    try {
+      const token = (await obtenerClienteSupabase().auth.getSession()).data?.session?.access_token;
+      if (!token) throw new Error("La sesión expiró. Inicia sesión nuevamente.");
+      const respuesta = await fetch("https://inventa-ven-user.vercel.app/api/auth/impersonar", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: id }),
+        cache: "no-store",
+      });
+      const datos = await respuesta.json().catch(() => ({}));
+      if (!respuesta.ok) {
+        toast.error(datos?.error || "No se pudo iniciar la sesión como el cliente.");
+        return;
+      }
+      window.open(`https://inventa-ven-user.vercel.app/?token=${encodeURIComponent(datos.token)}&usuario=${encodeURIComponent(id)}`, "_blank", "noopener,noreferrer");
+    } catch (e) {
+      toast.error(e.message || "No se pudo iniciar la sesión como el cliente.");
+    }
+  }
+
   const ventasPorDia = resumen?.ventasPorDia || [];
   const ventasPorMetodo = resumen?.ventasPorMetodo || [];
   const topProductos = resumen?.topProductos || [];
@@ -177,6 +199,9 @@ export default function PaginaDetalleUsuarioAdmin() {
           </Boton>
           <Boton variante="secundario" onClick={() => { if (typeof window !== "undefined") window.open(`/panel/usuarios/${id}/asistencia`, "_blank", "noopener,noreferrer"); }}>
             <LayoutDashboard className="h-4 w-4" />Abrir dashboard
+          </Boton>
+          <Boton variante="secundario" onClick={entrarComoCliente}>
+            <UserCog className="h-4 w-4" />Entrar como cliente
           </Boton>
         </div>
       </div>

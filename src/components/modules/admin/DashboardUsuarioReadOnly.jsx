@@ -307,7 +307,8 @@ export default function DashboardUsuarioReadOnly({ usuario, sesion }) {
           ) : null}
 
           {tab === "ventas" ? (
-            <Tarjeta className="p-4">
+            <>
+              <Tarjeta className="p-4">
               <p className="text-sm font-semibold">Ventas / POS (snapshot)</p>
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
                 <Kpi etiqueta="Ventas válidas" valor={formatearNumero(resumen?.conteos?.ventasValidas)} detalle={`${formatearNumero(resumen?.conteos?.ventas)} registros totalos`} />
@@ -352,7 +353,7 @@ export default function DashboardUsuarioReadOnly({ usuario, sesion }) {
               <div className="mt-3 flex justify-end">
                 <Boton onClick={registrarVenta} cargando={guardandoVenta}><ShoppingBag className="h-4 w-4" />Registrar venta</Boton>
               </div>
-            </Tarjeta>
+              </Tarjeta>
             </>
           ) : null}
 

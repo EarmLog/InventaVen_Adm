@@ -328,7 +328,6 @@ export default function DashboardUsuarioReadOnly({ usuario, sesion }) {
                 </div>
               </div>
             </Tarjeta>
-            <>
             <Tarjeta className="p-4">
               <p className="text-sm font-semibold">Registrar venta (soporte)</p>
               <p className="mt-1 text-xs text-[var(--texto-suave)]">Crea una venta directa sobre los datos del usuario.</p>

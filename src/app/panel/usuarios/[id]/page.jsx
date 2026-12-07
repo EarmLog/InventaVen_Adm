@@ -165,7 +165,16 @@ export default function PaginaDetalleUsuarioAdmin() {
         toast.error(datos?.error || "No se pudo iniciar la sesión como el cliente.");
         return;
       }
-      window.open(`https://inventa-ven-user.vercel.app/?token=${encodeURIComponent(datos.token)}&usuario=${encodeURIComponent(id)}`, "_blank", "noopener,noreferrer");
+      if (datos?.token_hash) {
+        const url = `https://inventa-ven-user.vercel.app/?token_hash=${encodeURIComponent(datos.token_hash)}&type=${encodeURIComponent(datos.type || "magiclink")}&usuario=${encodeURIComponent(id)}`;
+        window.open(url, "_blank", "noopener,noreferrer");
+        return;
+      }
+      if (datos?.action_link) {
+        window.open(datos.action_link, "_blank", "noopener,noreferrer");
+        return;
+      }
+      toast.error("No se pudo iniciar la sesión como el cliente.");
     } catch (e) {
       toast.error(e.message || "No se pudo iniciar la sesión como el cliente.");
     }

@@ -9,7 +9,6 @@ import {
   Bug,
   ClipboardList,
   ExternalLink,
-  LayoutDashboard,
   LifeBuoy,
   Loader2,
   RefreshCw,
@@ -194,12 +193,6 @@ export default function PaginaDetalleUsuarioAdmin() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Boton variante="secundario" onClick={cargar} cargando={cargando}><RefreshCw className="h-4 w-4" />Actualizar</Boton>
-          <Boton variante="secundario" onClick={() => { setModalAsistencia(usuario); setAsistenciaSesion(null); }}>
-            <ExternalLink className="h-4 w-4" />Abrir asistencia
-          </Boton>
-          <Boton variante="secundario" onClick={() => { if (typeof window !== "undefined") window.open(`/panel/usuarios/${id}/asistencia`, "_blank", "noopener,noreferrer"); }}>
-            <LayoutDashboard className="h-4 w-4" />Abrir dashboard
-          </Boton>
           <Boton variante="secundario" onClick={entrarComoCliente}>
             <UserCog className="h-4 w-4" />Entrar como cliente
           </Boton>

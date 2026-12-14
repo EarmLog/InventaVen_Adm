@@ -132,6 +132,34 @@ export function minutosDesde(fecha) {
   return Math.floor((Date.now() - new Date(fecha).getTime()) / 60_000);
 }
 
+// Devuelve una etiqueta relativa de la última conexión y un tono visual.
+// Tono: "exito" (reciente), "advertencia" (hace más de una semana) o "peligro" (nunca / inactivo).
+export function formatearActividad(fecha) {
+  if (!fecha) return { texto: "Nunca", tono: "peligro", dias: null };
+  const valor = new Date(fecha);
+  if (Number.isNaN(valor.getTime())) {
+    return { texto: "Nunca", tono: "peligro", dias: null };
+  }
+  const minutos = Math.floor((Date.now() - valor.getTime()) / 60_000);
+  if (minutos < 1) return { texto: "Ahora", tono: "exito", dias: 0 };
+  if (minutos < 60) {
+    return { texto: `Hace ${minutos} min`, tono: "exito", dias: 0 };
+  }
+  const horas = Math.floor(minutos / 60);
+  if (horas < 24) {
+    return { texto: `Hace ${horas} h`, tono: "exito", dias: 0 };
+  }
+  const dias = Math.floor(horas / 24);
+  if (dias < 30) {
+    return {
+      texto: dias === 1 ? "Hace 1 día" : `Hace ${dias} días`,
+      tono: dias <= 7 ? "exito" : "advertencia",
+      dias,
+    };
+  }
+  return { texto: formatearFecha(valor), tono: "peligro", dias };
+}
+
 export function agruparVentasPorDia(ventas, dias = 7) {
   const hoy = inicioDelDia(new Date());
   const resultado = [];

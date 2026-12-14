@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   CalendarClock,
   KeyRound,
   RefreshCw,
@@ -27,7 +30,11 @@ import ModalLicencia from "@/components/modules/admin/ModalLicencia";
 import ModalCrearUsuario from "@/components/modules/admin/ModalCrearUsuario";
 import ModalSeguridadUsuario from "@/components/modules/admin/ModalSeguridadUsuario";
 import { listarUsuariosAdmin, listarAsesoriasAdmin } from "@/lib/api/admin";
-import { formatearFecha, formatearNumero } from "@/lib/utilidades/formato";
+import {
+  formatearActividad,
+  formatearFecha,
+  formatearNumero,
+} from "@/lib/utilidades/formato";
 import { etiquetaTipoCuenta } from "@/lib/utilidades/constantes";
 
 function Indicador({ Icono, etiqueta, valor, detalle, tono = "verde" }) {
@@ -64,6 +71,67 @@ function estadoLicencia(usuario) {
   return { etiqueta: "Activa", variante: "exito", filtro: "activos" };
 }
 
+const OPCIONES_ORDEN = [
+  { valor: "nombre", etiqueta: "Negocio (A → Z)" },
+  { valor: "ultimoAcceso", etiqueta: "Último acceso" },
+  { valor: "registro", etiqueta: "Fecha de registro" },
+  { valor: "vencimiento", etiqueta: "Vencimiento" },
+  { valor: "diasLicencia", etiqueta: "Días restantes" },
+];
+
+// Etiqueta que describe el efecto de la dirección actual para cada campo.
+function describirDireccion(campo, direccion) {
+  const ascendente = direccion === "asc";
+  switch (campo) {
+    case "nombre":
+      return ascendente ? "A → Z" : "Z → A";
+    case "ultimoAcceso":
+    case "registro":
+      return ascendente ? "Antiguos primero" : "Recientes primero";
+    case "vencimiento":
+      return ascendente ? "Próximo a vencer primero" : "Más lejano primero";
+    case "diasLicencia":
+      return ascendente ? "Menor primero" : "Mayor primero";
+    default:
+      return ascendente ? "Ascendente" : "Descendente";
+  }
+}
+
+function valorOrden(usuario, campo) {
+  switch (campo) {
+    case "nombre":
+      return String(usuario.nombreNegocio || usuario.correo || "").toLowerCase();
+    case "ultimoAcceso":
+      return usuario.ultimoAcceso
+        ? new Date(usuario.ultimoAcceso).getTime()
+        : -Infinity;
+    case "registro":
+      return usuario.creadoEn ? new Date(usuario.creadoEn).getTime() : -Infinity;
+    case "vencimiento":
+      return usuario.fechaVencimiento
+        ? new Date(usuario.fechaVencimiento).getTime()
+        : Infinity;
+    case "diasLicencia":
+      return Number(usuario.diasLicencia) || 0;
+    default:
+      return 0;
+  }
+}
+
+function cumpleConexion(usuario, filtroConexion, diasConexion) {
+  if (filtroConexion === "todos") return true;
+  const fecha = usuario.ultimoAcceso
+    ? new Date(usuario.ultimoAcceso).getTime()
+    : null;
+  if (filtroConexion === "nunca") return fecha === null || Number.isNaN(fecha);
+  if (!fecha || Number.isNaN(fecha)) return false;
+  const dias = (Date.now() - fecha) / 86_400_000;
+  const limite = Math.max(0, Number(diasConexion) || 0);
+  if (filtroConexion === "recientes") return dias <= limite;
+  if (filtroConexion === "inactivos") return dias > limite;
+  return true;
+}
+
 export default function PaginaPanelAdmin() {
   const router = useRouter();
   const [usuarios, setUsuarios] = useState([]);
@@ -71,6 +139,10 @@ export default function PaginaPanelAdmin() {
   const [error, setError] = useState("");
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState("todos");
+  const [filtroConexion, setFiltroConexion] = useState("todos");
+  const [diasConexion, setDiasConexion] = useState("7");
+  const [orden, setOrden] = useState("ultimoAcceso");
+  const [direccion, setDireccion] = useState("desc");
   const [seleccionado, setSeleccionado] = useState(null);
   const [seguridad, setSeguridad] = useState(null);
   const [creando, setCreando] = useState(false);
@@ -118,7 +190,7 @@ export default function PaginaPanelAdmin() {
 
   const filtrados = useMemo(() => {
     const termino = busqueda.trim().toLowerCase();
-    return usuarios.filter((usuario) => {
+    const resultado = usuarios.filter((usuario) => {
       const coincideBusqueda =
         !termino ||
         String(usuario.nombreNegocio || "").toLowerCase().includes(termino) ||
@@ -126,9 +198,54 @@ export default function PaginaPanelAdmin() {
         String(usuario.telefono || "").toLowerCase().includes(termino);
       const estado = estadoLicencia(usuario);
       const coincideFiltro = filtro === "todos" || estado.filtro === filtro;
-      return coincideBusqueda && coincideFiltro;
+      const coincideConexion = cumpleConexion(
+        usuario,
+        filtroConexion,
+        diasConexion
+      );
+      return coincideBusqueda && coincideFiltro && coincideConexion;
     });
-  }, [usuarios, busqueda, filtro]);
+
+    const factor = direccion === "asc" ? 1 : -1;
+    return resultado.sort((a, b) => {
+      const va = valorOrden(a, orden);
+      const vb = valorOrden(b, orden);
+      let comparacion;
+      if (typeof va === "string" || typeof vb === "string") {
+        comparacion = String(va).localeCompare(String(vb), "es");
+      } else if (va === vb) {
+        comparacion = 0;
+      } else {
+        comparacion = va < vb ? -1 : 1;
+      }
+      if (comparacion === 0) {
+        comparacion = String(a.nombreNegocio || a.correo || "").localeCompare(
+          String(b.nombreNegocio || b.correo || ""),
+          "es"
+        );
+      }
+      return comparacion * factor;
+    });
+  }, [usuarios, busqueda, filtro, filtroConexion, diasConexion, orden, direccion]);
+
+  function cambiarFiltroConexion(valor) {
+    setFiltroConexion(valor);
+    if (valor === "recientes") setDiasConexion("7");
+    else if (valor === "inactivos") setDiasConexion("30");
+  }
+
+  function alternarDireccion() {
+    setDireccion((actual) => (actual === "asc" ? "desc" : "asc"));
+  }
+
+  function ordenarPor(campo) {
+    if (orden === campo) {
+      alternarDireccion();
+      return;
+    }
+    setOrden(campo);
+    setDireccion(campo === "nombre" ? "asc" : "desc");
+  }
 
   function actualizado(usuarioActualizado) {
     setUsuarios((anterior) =>
@@ -221,8 +338,8 @@ export default function PaginaPanelAdmin() {
       ) : null}
 
       <Tarjeta className="p-3 sm:p-4">
-        <div className="grid gap-2 sm:grid-cols-[1.5fr_1fr]">
-          <div className="relative">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="relative sm:col-span-2">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--texto-tenue)]" />
             <Entrada
               value={busqueda}
@@ -237,9 +354,66 @@ export default function PaginaPanelAdmin() {
             <option value="porvencer">Por vencer (7 días)</option>
             <option value="vencidos">Vencidas</option>
           </Selector>
+          <Selector
+            value={filtroConexion}
+            onChange={(evento) => cambiarFiltroConexion(evento.target.value)}
+          >
+            <option value="todos">Cualquier conexión</option>
+            <option value="recientes">Conectados recientemente</option>
+            <option value="inactivos">Inactivos</option>
+            <option value="nunca">Nunca conectados</option>
+          </Selector>
         </div>
+
+        <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex flex-1 items-center gap-2">
+            <Selector
+              value={orden}
+              onChange={(evento) => ordenarPor(evento.target.value)}
+              className="flex-1"
+              aria-label="Ordenar por"
+            >
+              {OPCIONES_ORDEN.map((opcion) => (
+                <option key={opcion.valor} value={opcion.valor}>
+                  Ordenar por: {opcion.etiqueta}
+                </option>
+              ))}
+            </Selector>
+            <Boton
+              variante="secundario"
+              tamano="icono"
+              onClick={alternarDireccion}
+              title={`${describirDireccion(orden, direccion)}. Clic para invertir el orden.`}
+              aria-label="Invertir orden"
+            >
+              {direccion === "asc" ? (
+                <ArrowUp className="h-4 w-4" />
+              ) : (
+                <ArrowDown className="h-4 w-4" />
+              )}
+            </Boton>
+          </div>
+          {filtroConexion === "recientes" || filtroConexion === "inactivos" ? (
+            <div className="flex items-center gap-2">
+              <span className="whitespace-nowrap text-[11px] font-semibold text-[var(--texto-suave)]">
+                Días
+              </span>
+              <Entrada
+                type="number"
+                min="1"
+                max="3650"
+                value={diasConexion}
+                onChange={(evento) => setDiasConexion(evento.target.value)}
+                className="w-24"
+                aria-label="Días de referencia para la conexión"
+              />
+            </div>
+          ) : null}
+        </div>
+
         <p className="mt-3 border-t border-[var(--borde)] pt-3 text-[11px] text-[var(--texto-suave)]">
-          Mostrando {filtrados.length} de {usuarios.length} usuarios.
+          Mostrando {filtrados.length} de {usuarios.length} usuarios ·{" "}
+          {describirDireccion(orden, direccion)}
         </p>
       </Tarjeta>
 
@@ -263,7 +437,7 @@ export default function PaginaPanelAdmin() {
           <EstadoVacio
             icono={Search}
             titulo="Sin resultados"
-            descripcion="Prueba con otro término o cambia el filtro de licencias."
+            descripcion="Prueba con otro término o cambia los filtros de licencia o conexión."
           />
         </Tarjeta>
       ) : (
@@ -278,13 +452,31 @@ export default function PaginaPanelAdmin() {
                     <th>Estado</th>
                     <th>Vencimiento</th>
                     <th>Días</th>
-                    <th>Último acceso</th>
+                    <th>
+                      <button
+                        type="button"
+                        onClick={() => ordenarPor("ultimoAcceso")}
+                        className="inline-flex items-center gap-1 font-semibold transition-colors hover:text-[var(--texto)]"
+                      >
+                        Último acceso
+                        {orden === "ultimoAcceso" ? (
+                          direccion === "asc" ? (
+                            <ArrowUp className="h-3 w-3" />
+                          ) : (
+                            <ArrowDown className="h-3 w-3" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="h-3 w-3 opacity-40" />
+                        )}
+                      </button>
+                    </th>
                     <th className="text-right">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filtrados.map((usuario) => {
                     const estado = estadoLicencia(usuario);
+                    const actividad = formatearActividad(usuario.ultimoAcceso);
                     return (
                       <tr key={usuario.id}>
                         <td>
@@ -344,12 +536,17 @@ export default function PaginaPanelAdmin() {
                           </span>
                         </td>
                         <td className="text-[10px] text-[var(--texto-suave)]">
-                          {usuario.ultimoAcceso
-                            ? formatearFecha(usuario.ultimoAcceso, {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })
-                            : "Nunca"}
+                          <div className="flex flex-col gap-1">
+                            <Etiqueta variante={actividad.tono}>{actividad.texto}</Etiqueta>
+                            {usuario.ultimoAcceso ? (
+                              <span className="text-[10px] text-[var(--texto-tenue)]">
+                                {formatearFecha(usuario.ultimoAcceso, {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </span>
+                            ) : null}
+                          </div>
                         </td>
                         <td>
                           <div className="flex justify-end gap-1.5">
@@ -390,6 +587,7 @@ export default function PaginaPanelAdmin() {
           <div className="space-y-2 md:hidden">
             {filtrados.map((usuario) => {
               const estado = estadoLicencia(usuario);
+              const actividad = formatearActividad(usuario.ultimoAcceso);
               return (
                 <Tarjeta key={usuario.id} className="p-3.5">
                   <div className="flex items-start justify-between gap-2">
@@ -433,11 +631,9 @@ export default function PaginaPanelAdmin() {
                   </div>
 
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                    <span className="flex items-center gap-1 text-[10px] text-[var(--texto-tenue)]">
+                    <span className="flex items-center gap-1.5 text-[10px] text-[var(--texto-tenue)]">
                       <CalendarClock className="h-3.5 w-3.5" />
-                      {usuario.ultimoAcceso
-                        ? formatearFecha(usuario.ultimoAcceso)
-                        : "Sin acceso"}
+                      <Etiqueta variante={actividad.tono}>{actividad.texto}</Etiqueta>
                     </span>
                     <div className="flex flex-wrap justify-end gap-1.5">
                       <Boton

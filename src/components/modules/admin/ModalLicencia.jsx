@@ -10,7 +10,7 @@ import Entrada from "@/components/ui/Entrada";
 import Etiqueta from "@/components/ui/Etiqueta";
 import Alerta from "@/components/ui/Alerta";
 import { actualizarLicenciaAdmin } from "@/lib/api/admin";
-import { fechaParaInput, formatearFecha } from "@/lib/utilidades/formato";
+import { fechaParaInput, formatearActividad, formatearFecha } from "@/lib/utilidades/formato";
 
 const OPCIONES = [15, 30, 90, 365];
 
@@ -38,6 +38,7 @@ export default function ModalLicencia({ abierto, usuario, onCerrar, onActualizad
   if (!usuario) return null;
 
   const activa = Number(usuario.diasLicencia) > 0;
+  const actividad = formatearActividad(usuario.ultimoAcceso);
 
   async function guardar(accionPersonalizada = null) {
     setError("");
@@ -102,9 +103,9 @@ export default function ModalLicencia({ abierto, usuario, onCerrar, onActualizad
                 day: "2-digit",
               })}
             </p>
-            <p className="text-[10px] text-[var(--texto-tenue)]">
-              Último acceso:{" "}
-              {usuario.ultimoAcceso ? formatearFecha(usuario.ultimoAcceso) : "nunca"}
+            <p className="flex items-center gap-1.5 text-[10px] text-[var(--texto-tenue)]">
+              Último acceso:
+              <Etiqueta variante={actividad.tono}>{actividad.texto}</Etiqueta>
             </p>
           </div>
           <Etiqueta variante={activa ? "exito" : "peligro"}>

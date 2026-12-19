@@ -40,6 +40,7 @@ function normalizarPerfil(perfil, correoAdmin) {
     ultimoAcceso: perfil.ultimo_acceso,
     creadoEn: perfil.creado_en,
     diasLicencia: Math.max(0, calcularDiasRestantes(perfil.fecha_vencimiento)),
+    bloqueado: Boolean(perfil.bloqueado),
   };
 }
 
@@ -394,6 +395,19 @@ export async function PATCH(request) {
       fechaVencimiento = fecha.toISOString();
     } else if (accion === "revocar") {
       fechaVencimiento = new Date(Date.now() - 60_000).toISOString();
+    } else if (accion === "bloquear") {
+      const bloquear = Boolean(cuerpo.bloquear);
+      const { data: actualizado, error: errorUpdate } = await cliente
+        .from("perfiles")
+        .update({ bloqueado })
+        .eq("id", id)
+        .select("*")
+        .single();
+      if (errorUpdate) throw errorUpdate;
+
+      return NextResponse.json({
+        usuario: normalizarPerfil(actualizado, correoAdmin),
+      });
     } else {
       return NextResponse.json({ error: "Acción no reconocida." }, { status: 400 });
     }

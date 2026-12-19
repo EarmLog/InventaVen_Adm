@@ -120,3 +120,10 @@ export async function aplicarRecargaUsuarioAdmin(id, payload) {
     body: JSON.stringify(payload),
   });
 }
+
+export async function bloquearUsuarioAdmin(id, bloquear) {
+  return solicitar("/api/admin/usuarios", {
+    method: "PATCH",
+    body: JSON.stringify({ id, accion: "bloquear", bloquear }),
+  });
+}

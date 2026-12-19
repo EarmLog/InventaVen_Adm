@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarClock, KeyRound, ShieldOff } from "lucide-react";
+import { CalendarClock, KeyRound, ShieldOff, Lock } from "lucide-react";
 import { toast } from "sonner";
 import Modal from "@/components/ui/Modal";
 import Boton from "@/components/ui/Boton";
@@ -9,7 +9,7 @@ import Campo from "@/components/ui/Campo";
 import Entrada from "@/components/ui/Entrada";
 import Etiqueta from "@/components/ui/Etiqueta";
 import Alerta from "@/components/ui/Alerta";
-import { actualizarLicenciaAdmin } from "@/lib/api/admin";
+import { actualizarLicenciaAdmin, bloquearUsuarioAdmin } from "@/lib/api/admin";
 import { fechaParaInput, formatearActividad, formatearFecha } from "@/lib/utilidades/formato";
 
 const OPCIONES = [15, 30, 90, 365];
@@ -58,6 +58,25 @@ export default function ModalLicencia({ abierto, usuario, onCerrar, onActualizad
               month: "long",
               day: "2-digit",
             })}.`
+      );
+      onActualizado?.(actualizado);
+      onCerrar?.();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setProcesando(false);
+    }
+  }
+
+  async function cambiarBloqueo(bloquear) {
+    setError("");
+    setProcesando(true);
+    try {
+      const actualizado = await bloquearUsuarioAdmin(usuario.id, bloquear);
+      toast.success(
+        bloquear
+          ? "Usuario bloqueado. No podrá usar la aplicación."
+          : "Usuario desbloqueado correctamente."
       );
       onActualizado?.(actualizado);
       onCerrar?.();
@@ -225,6 +244,39 @@ export default function ModalLicencia({ abierto, usuario, onCerrar, onActualizad
               Marcar esta licencia como vencida
             </button>
           )}
+        </div>
+
+        <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-3">
+          <div className="flex items-center gap-2">
+            <Lock className="h-4 w-4 text-rose-600" />
+            <p className="text-xs font-semibold text-rose-900">Bloqueo manual de acceso</p>
+          </div>
+          <p className="mt-1 text-[11px] text-slate-600">
+            {usuario.bloqueado
+              ? "Este usuario está bloqueado: ve un aviso de cuenta vencida y no puede operar el sistema."
+              : "Bloquea manualmente si el usuario sigue usando la app con días vencidos."}
+          </p>
+          <div className="mt-2.5">
+            {usuario.bloqueado ? (
+              <Boton
+                variante="secundario"
+                tamano="sm"
+                onClick={() => cambiarBloqueo(false)}
+                cargando={procesando}
+              >
+                Desbloquear usuario
+              </Boton>
+            ) : (
+              <Boton
+                variante="peligro"
+                tamano="sm"
+                onClick={() => cambiarBloqueo(true)}
+                cargando={procesando}
+              >
+                Bloquear acceso a la app
+              </Boton>
+            )}
+          </div>
         </div>
       </div>
     </Modal>
